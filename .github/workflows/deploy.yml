@@ -2,7 +2,9 @@ name: Deploy para GCP
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   deploy:
@@ -18,15 +20,15 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Deploy STAGING (branch staging → porta 8080)
-        if: github.ref == 'refs/heads/staging'
+      - name: Deploy HOMOLOGAÇÃO (PR → :8080)
+        if: github.event_name == 'pull_request'
         run: |
           ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/app-staging"
           tar -czf - --exclude='.git' . |
             ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "tar -xzf - -C /home/${{ secrets.SSH_USER }}/app-staging"
 
-      - name: Deploy PRODUÇÃO (branch main → porta 80)
-        if: github.ref == 'refs/heads/main'
+      - name: Deploy PRODUÇÃO (push na main → :80)
+        if: github.event_name == 'push'
         run: |
           ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/app"
           tar -czf - --exclude='.git' . |
