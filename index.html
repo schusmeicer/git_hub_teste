@@ -1,51 +1,33 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>STAGING</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
-      color: #eee;
-      text-align: center;
-    }
-    .card {
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 20px;
-      padding: 3rem 4rem;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
-    }
-    h1 { font-size: 2.5rem; margin: 0 0 .5rem; }
-    .badge {
-      display: inline-block;
-      background: #e94560;
-      color: #fff;
-      font-weight: bold;
-      padding: .4rem 1.2rem;
-      border-radius: 999px;
-      margin-bottom: 1.5rem;
-      letter-spacing: 2px;
-    }
-    p { color: #aab; margin: .3rem 0; }
-    .port { color: #e94560; font-weight: bold; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="badge">STAGING</div>
-    <h1>🧪 Ambiente de Teste</h1>
-    <p>Esta página vem da branch <strong>staging</strong></p>
-    <p>Servida na porta <span class="port">8080</span> — produção é a <span class="port">80</span></p>
-    <p>Se está vendo isso aqui, o pipeline de staging funcionou ✅</p>
-  </div>
-</body>
-</html>
+name: Deploy para GCP
+
+on:
+  push:
+    branches: [main, staging]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Preparar chave SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy STAGING (branch staging → porta 8080)
+        if: github.ref == 'refs/heads/staging'
+        run: |
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/app-staging"
+          tar -czf - --exclude='.git' . |
+            ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "tar -xzf - -C /home/${{ secrets.SSH_USER }}/app-staging"
+
+      - name: Deploy PRODUÇÃO (branch main → porta 80)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/app"
+          tar -czf - --exclude='.git' . |
+            ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "tar -xzf - -C /home/${{ secrets.SSH_USER }}/app"
