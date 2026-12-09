@@ -18,6 +18,14 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
+      - name: Instalar rsync
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rsync
+
+      - name: Criar pasta na VM
+        run: >
+          ssh -i ~/.ssh/id_ed25519
+          ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ~/app"
+
       - name: Enviar código para a VM
         run: >
           rsync -avz --delete
